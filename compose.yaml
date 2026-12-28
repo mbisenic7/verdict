@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: verdict
+      POSTGRES_PASSWORD: demo
+    volumes: ["audit:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U verdict -d verdict"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  cache:
+    image: redis:7-alpine
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_NUM_PARTITIONS: 1
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 8s
+      timeout: 10s
+      retries: 15
+  api:
+    image: verdict:local
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+      cache: {condition: service_started}
+    environment: &settings
+      VERDICT_DB: postgresql://verdict:demo@db:5432/verdict
+      REDIS_URL: redis://cache:6379/0
+      KAFKA_BOOTSTRAP: kafka:9092
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/policies')"]
+      interval: 3s
+      timeout: 5s
+      retries: 25
+  consumer:
+    image: verdict:local
+    depends_on:
+      api: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+    environment: *settings
+    command: ["python","-m","verdict.stream","consume"]
+    restart: on-failure
+volumes:
+  audit:

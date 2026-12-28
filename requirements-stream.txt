@@ -1,0 +1,4 @@
+-r requirements.txt
+kafka-python==3.0.13
+psycopg[binary]==3.3.11
+redis==8.2.1

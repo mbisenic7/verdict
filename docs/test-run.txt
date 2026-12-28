@@ -1,0 +1,28 @@
+Local tests with Python 3.12 and PostgreSQL 17
+$ python -m unittest discover -s tests -v
+test_fallback_required (test_verdict.TestPolicy.test_fallback_required) ... ok
+test_precedence (test_verdict.TestPolicy.test_precedence) ... ok
+test_types (test_verdict.TestPolicy.test_types) ... ok
+test_concurrent_duplicates (test_verdict.TestService.test_concurrent_duplicates) ... ok
+test_idempotency (test_verdict.TestService.test_idempotency) ... ok
+test_metrics (test_verdict.TestService.test_metrics) ... ok
+test_multiwriter (test_verdict.TestService.test_multiwriter) ... ok
+test_replay_is_read_only (test_verdict.TestService.test_replay_is_read_only) ... ok
+test_typed_validation (test_verdict.TestService.test_typed_validation) ... ok
+test_version_conflict (test_verdict.TestService.test_version_conflict) ... ok
+test_window (test_verdict.TestService.test_window) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.851s
+
+OK
+
+$ python bench.py -n 500 -j 4
+SQLite · 500 decisions · 4 clients · 2365.6/s · p50 0.20 ms · p99 22.20 ms · replay mismatches 0
+
+$ python tests/ui.py
+PASS simulation, form, filter, mobile bounds, replay, publish, streaming
+
+Local Kafka 3.9.1, PostgreSQL 17 and Redis
+$ PYTHONPATH=. python tests/stream_check.py
+PASS 25 distinct transactions, 5 duplicates, 1 malformed event, dashboard cache
